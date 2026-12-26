@@ -12,10 +12,11 @@ Pure Python 3.13 (stdlib only) exact solver for [Nurikabe Blitz on make.fun](htt
 - **Exact propagation (`_prop`)**:
   - 2×2 sea ban & forced white completion (Rule 1), clue/sea cell-count bounds and saturation.
   - Incremental island ownership, forced growth, completion walls, and shared-neighbor separation (Rules 2, 3, 5) with cached adjacency & moat bitmasks (`isls` tuples) and lazy copy-on-write list copying.
+  - **Rule 9 inside local propagation**: forces single-liberty free-white components immediately before Rules 4, 6, 8, and 7, avoiding redundant reachability and sea-frontier passes while preserving `fwa & ~ar` pruning after Rules 4 & 6.
   - Bounded island reachability (Rules 4 & 6) with zero-shift `nd == 1` and single-shift `nd == 2` fast paths.
-  - **Incremental zero-BFS sea-frontier merging** (Rule 8) maintaining per-component sea liberties, union skip mask, copy-on-write mutation, and an inline single-sea `O(1)` fast path.
-  - Sea connectivity & reachability (Rule 7) seeded from the full sea bitboard once connected, plus single-liberty free-white expansion (Rule 9).
-- **MRV backtracking (`_search`)**: black-first branching on an island with minimum open liberties (early exit at `cnt == 2`).
+  - **Incremental zero-BFS sea-frontier merging** (Rule 8) maintaining per-component sea liberties, union skip mask, copy-on-write mutation, and folded single-sea initialization.
+  - Sea connectivity & reachability (Rule 7) seeded from the full sea bitboard once connected.
+- **Sea-bridge-first MRV backtracking (`_search`)**: prioritizes liberties shared across 3+ / 2-lib sea components (black-first, tie-broken by `cnt == 2` / active island adjacency), falling back to minimum-liberty island MRV (`cnt == 2` early exit) and `2`-lib sea components.
 - **Fast byte parsing & output**: `os.open`/`os.read`/`os.write`, single-digit row fast path with full multi-digit fallback, and `str.translate` row rendering. Reads `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR` (fallback `/input`, `/output`).
 
 ## Verification
@@ -26,15 +27,15 @@ Pure Python 3.13 (stdlib only) exact solver for [Nurikabe Blitz on make.fun](htt
 - `60/60` dense large/strip/full-white/all-1s puzzles (`4×14`, `14×4`, `5×5`–`14×14`): all 4 Nurikabe rules verified.
 - `makefun grade-local --driver process`: `100/100` (`4/4` tests passed, byte-identical L1 regrade).
 
-## Local Benchmark (Apple M5, `python3.13 -P -s`, net of steady null)
+## Local Benchmark (Apple M5, `python3.13 -P -s`, 61-rep paired A/B vs `b943931`)
 
-| Case | Puzzles | Pure Solve | Net Subprocess CPU (median) |
-|---|---:|---:|---:|
-| `ex1-brief` | 1 | 0.01 ms | 2.03 ms |
-| `ex2-edges` | 41 | 1.30 ms | 3.63 ms |
-| `p1-practice` | 64 | 5.70 ms | 7.89 ms |
-| `p2-large` | 60 | 15.03 ms | 17.85 ms |
-| **Total (5-trial median)** | **166** | **22.04 ms** | **31.40 ms** |
+| Case | Puzzles | `b943931` Net | `v21` (`s2s2`) Net | Paired Median Δ |
+|---|---:|---:|---:|---:|
+| `ex1-brief` | 1 | 1.97 ms | 1.89 ms | −0.06 ms |
+| `ex2-edges` | 41 | 3.79 ms | 3.44 ms | −0.33 ms |
+| `p1-practice` | 64 | 8.61 ms | 7.80 ms | −0.79 ms |
+| `p2-large` | 60 | 18.40 ms | 15.13 ms | −3.37 ms |
+| **Total** | **166** | **32.77 ms** | **28.27 ms** | **−4.54 ms (−13.9%)** |
 
 ## License
 
