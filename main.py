@@ -113,28 +113,24 @@ def _prop(w, b, isls, dw, own, pb1, pw7, pb8, pu8, sl, su, cfg):
                     w, u, lc = w | u, 0, True
             nc = len(isls)
             if nc:
-                hf = w != own
+                fwa = w ^ own
                 a1 = a2 = wi = 0
                 for ci in range(nc):
                     cm, nd, aj, mz = isls[ci]
                     chg = False
-                    if hf:
-                        oo = own ^ cm
-                        while True:
-                            gr = aj & (w ^ cm)
-                            if not gr:
-                                break
-                            if gr & oo:
-                                return None
+                    if fwa:
+                        gr = aj & fwa
+                        while gr:
                             nd -= gr.bit_count()
                             if nd < 0:
                                 return None
                             cm |= gr
                             own |= gr
+                            fwa ^= gr
                             aj = ((cm >> 1) | (cm << 1) | (cm >> s) | (cm << s)) & am
                             mz = cm | aj
                             lc = chg = True
-                        hf = w != own
+                            gr = aj & fwa
                     if nd:
                         lb = aj & u
                         if not lb:
@@ -144,7 +140,6 @@ def _prop(w, b, isls, dw, own, pb1, pw7, pb8, pu8, sl, su, cfg):
                             u ^= lb
                             cm |= lb
                             own |= lb
-                            hf = w != own
                             nd -= 1
                             lc = chg = True
                             aj = ((cm >> 1) | (cm << 1) | (cm >> s) | (cm << s)) & am
@@ -252,10 +247,11 @@ def _prop(w, b, isls, dw, own, pb1, pw7, pb8, pu8, sl, su, cfg):
             return None
 
         if b:
+            sr = st - bc
             if sl is None:
-                res8 = _init_sea(b, u, am, s, st - bc)
+                res8 = _init_sea(b, u, am, s, sr)
             elif b != pb8 or ((pu8 ^ u) & su):
-                res8 = _upd_sea(sl, b & ~pb8, u, am, s, st - bc, su)
+                res8 = _upd_sea(sl, b & ~pb8, u, am, s, sr, su)
             else:
                 pu8, res8 = u, False
             if res8 is None:
@@ -266,6 +262,13 @@ def _prop(w, b, isls, dw, own, pb1, pw7, pb8, pu8, sl, su, cfg):
                 if fb:
                     b = pb8
                     continue
+            if sr == 1 and len(sl) > 1:
+                itr = u
+                for lb in sl:
+                    itr &= lb
+                if not itr: return None
+                if u ^ itr: w |= u ^ itr; continue
+                if not (itr & (itr - 1)): b |= itr; continue
             if w != pw7:
                 pw7, nw = w, am ^ w
                 sd = b if len(sl) == 1 else (b & -b)
@@ -328,7 +331,7 @@ def _search(w, b, isls, dw, own, pb1, pw7, pb8, pu8, sl, su, cfg):
                 bc, bn, bb = cnt, nd, au & -au
                 if cnt == 2:
                     break
-        if bc > 2 and s2:
+        if not bb and s2:
             bb = s2 & -s2
         elif not bb:
             bb = u & -u
